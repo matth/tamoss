@@ -240,6 +240,31 @@ class PostgresObjectSegmentMixin:
         if not bounds:
             return []
 
+        if len(bounds) == 1:
+            timerange = bounds[0]
+            with self._connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT record
+                    FROM tamoss_segments AS segment
+                    WHERE segment.flow_id = %(flow_id)s
+                      AND segment.timerange_start < %(timerange_end)s
+                      AND segment.timerange_end > %(timerange_start)s
+                    ORDER BY
+                        segment.timerange_end,
+                        segment.timerange_start,
+                        segment.object_id
+                    """,
+                    {
+                        "flow_id": flow_id,
+                        "timerange_start": _query_start(timerange.start),
+                        "timerange_end": _query_end(
+                            timerange.start, timerange.end, timerange.is_point
+                        ),
+                    },
+                )
+                return [_segment_from_record(row[0]) for row in cur.fetchall()]
+
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
                 """

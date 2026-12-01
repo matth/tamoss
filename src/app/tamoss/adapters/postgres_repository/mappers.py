@@ -563,6 +563,27 @@ def _raise_if_segments_overlap(
     flow_id: UUID,
     bounds: Sequence[tuple[int, int]],
 ) -> None:
+    if len(bounds) == 1:
+        timerange_start, timerange_end = bounds[0]
+        cur.execute(
+            """
+            SELECT 1
+            FROM tamoss_segments AS segment
+            WHERE segment.flow_id = %(flow_id)s
+              AND segment.timerange_start < %(timerange_end)s
+              AND segment.timerange_end > %(timerange_start)s
+            LIMIT 1
+            """,
+            {
+                "flow_id": flow_id,
+                "timerange_start": timerange_start,
+                "timerange_end": timerange_end,
+            },
+        )
+        if cur.fetchone() is not None:
+            raise SegmentOverlapError(SEGMENT_OVERLAP_MESSAGE)
+        return
+
     cur.execute(
         """
         SELECT 1
